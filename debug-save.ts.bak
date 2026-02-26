@@ -1,0 +1,50 @@
+// Get service token
+import { createClient } from "@supabase/supabase-js"
+import * as dotenv from "dotenv"
+dotenv.config({ path: ".env.local" })
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+
+const supabase = createClient(supabaseUrl, supabaseServiceKey)
+
+async function debugCall() {
+    // 1. Get test user
+    const { data: usersData, error: usersError } = await supabase.auth.admin.listUsers()
+    const testUser = usersData.users.find(u => u.email === 'testuser@popexit.io')
+
+    // 2. Generate magic link to get a session
+    const { data: linkData, error } = await supabase.auth.admin.generateLink({
+        type: 'magiclink',
+        email: testUser.email,
+    })
+
+    // Actually we can just query the DB directly to see if it works
+    const { data: siteData } = await supabase.from('sites').select('*').limit(1)
+
+    if (!siteData || siteData.length === 0) {
+        console.log("NO SITES FOUND, CREATE A SITE FIRST.")
+        return;
+    }
+
+    const samplePayload = {
+        site_id: siteData[0].id,
+        name: "Test Campaign",
+        style: "Modal",
+        headline: "Headline",
+        message: "Message",
+        button_color: "#000000",
+        button_text: "Submit",
+        collect_type: "email",
+        trigger_type: "exit_intent",
+        trigger_value: 0,
+        device_targeting: "all",
+        frequency: "always",
+        is_active: true
+    }
+
+    console.log("Trying to insert into DB to check schema mismatch...")
+    const { data: insertData, error: insertError } = await supabase.from("campaigns").insert([samplePayload])
+    console.log("Insert result:", { insertData, insertError })
+}
+debugCall()
